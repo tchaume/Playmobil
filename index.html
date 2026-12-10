@@ -73,10 +73,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,.item:focus-visibl
 
 .board{position:relative;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--board);height:clamp(380px,calc(100dvh - 250px),820px);overscroll-behavior:contain}
 #sizer{position:relative;margin-inline:auto}
-#world{position:absolute;left:0;top:0;width:1400px;height:900px;transform-origin:0 0;
+#world{position:absolute;left:0;top:0;width:1400px;height:900px;transform-origin:0 0}
+#plane{position:absolute;width:1400px;height:900px;transform-origin:50% 50%;background:var(--board);border-radius:6px;box-shadow:0 0 0 2px var(--line);
   background-image:radial-gradient(circle,var(--dot) 1.3px,transparent 1.7px);background-size:36px 36px;background-position:18px 18px}
+.edge{position:absolute;left:50%;transform:translateX(-50%);font:700 11px/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);opacity:.8;pointer-events:none;white-space:nowrap}
+.edge.t{top:10px}.edge.b{bottom:10px}
 #cones{position:absolute;left:0;top:0;width:1400px;height:900px;pointer-events:none;overflow:visible}
 #items{position:absolute;left:0;top:0;width:1400px;height:900px}
+#items.top .item.txt{transform:translate(-50%,-50%)}
+.viewbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.vseg{display:inline-flex;gap:6px}
+.vseg .seg{flex:none;padding:7px 12px;font-size:.84rem}
+.vrot{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:.84rem;flex:1 1 220px;min-width:0}
+.vrot input{flex:1 1 90px;min-width:70px;accent-color:var(--ink)}
+.vrot output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.btn[aria-pressed="true"]{border-color:var(--ring);box-shadow:0 0 0 1px var(--ring)}
 .item{position:absolute;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;border-radius:12px}
 .item:active{cursor:grabbing}
 .item svg{display:block;pointer-events:none}
@@ -163,6 +174,14 @@ details.help ol,details.help ul{margin:8px 0 0;padding-left:20px;display:grid;ga
       <button class="btn" id="describe" type="button">Décrire le plateau</button>
       <button class="btn" id="clear" type="button">Vider</button>
     </div>
+    <div class="viewbar" role="group" aria-label="Point de vue">
+      <span class="vseg"><button class="seg" id="vFace" type="button" aria-pressed="true">De face</button><button class="seg" id="vTop" type="button" aria-pressed="false">Du dessus</button></span>
+      <label class="vrot" for="angle">Tour à 360°<input id="angle" type="range" min="0" max="359" step="1" value="0"><output id="angleOut">0°</output></label>
+      <button class="btn small" id="aL" type="button" aria-label="Tourner le plateau de 90 degrés vers la gauche">↺ 90°</button>
+      <button class="btn small" id="aR" type="button" aria-label="Tourner le plateau de 90 degrés vers la droite">90° ↻</button>
+      <button class="btn small" id="aAuto" type="button" aria-pressed="false">▶ Visite</button>
+      <button class="btn small" id="aReset" type="button">Vue d'origine</button>
+    </div>
     <p class="status" id="status" role="status"></p>
     <div class="note" id="note" hidden>
       <span>Exemple chargé : déplacez, tournez ou renommez les éléments, ou repartez d'un plateau vide.</span>
@@ -171,6 +190,7 @@ details.help ol,details.help ul{margin:8px 0 0;padding-left:20px;display:grid;ga
     <div class="board" id="board">
       <div id="sizer">
         <div id="world">
+          <div id="plane" aria-hidden="true"><span class="edge t">Fond</span><span class="edge b">Devant</span></div>
           <svg id="cones" viewBox="0 0 1400 900" aria-hidden="true"></svg>
           <div id="items"></div>
         </div>
@@ -191,6 +211,7 @@ details.help ol,details.help ul{margin:8px 0 0;padding-left:20px;display:grid;ga
       <ul>
         <li>Flèches : déplacer. R : tourner. D : dupliquer. Suppr : retirer. Ctrl+Z : annuler.</li>
         <li>Gauche et droite se lisent du côté de l'écran.</li>
+        <li>Point de vue : « Du dessus » montre le plateau en plan, comme sur une table. Le curseur « Tour à 360° » fait tourner le plateau pour le voir sous tous les angles ; « Visite » le fait tourner seul. Le point de vue est personnel : il n'est pas partagé avec l'autre personne.</li>
       </ul>
     </details>
   </section>
@@ -201,7 +222,7 @@ details.help ol,details.help ul{margin:8px 0 0;padding-left:20px;display:grid;ga
 <script>
 (function(){
 'use strict';
-const W=1400,H=900,KEY='plateau-systemique-v2',TAB=Math.random().toString(36).slice(2,8);
+const W=2000,H=1300,KEY='plateau-systemique-v2',TAB=Math.random().toString(36).slice(2,8);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -336,7 +357,7 @@ const ACC=[
 ];
 const GROUPS=[
  {n:'Annoter',t:['__text','fleche']},
- {n:'Organisation, clients, objectifs',t:['client','direction','management','collaborateurs','fournisseurs','mission','objectif','ressource','argent','investissement','rentabilite']},
+ {n:'Organisation',t:['client','direction','management','collaborateurs','fournisseurs','mission','objectif','ressource','argent','investissement','rentabilite']},
  {n:'Obstacles',t:['frein','cone','barriere','rocher','mur']},
  {n:'Émotions',t:['peur','joie','tristesse','honte','colere','culpabilite','amour','surprise']},
  {n:'Valeurs',t:['reconnaissance','sens','loyaute','responsabilite','legitimite','justice','liberte','autonomie','controle','heritage','engagement']},
@@ -430,11 +451,49 @@ function accSVG(a,thumb){
 }
 
 /* ---------- état ---------- */
-const state={items:[],sel:null,gaze:true,zoom:null,sample:true};
-let hist=[],dragging=null,ro=false,typing=false,sliding=false,lastNudge=0,curZ=.6,clearTimer=null,statusTimer=null;
+const state={items:[],sel:null,gaze:true,zoom:null,sample:true,view:'face',angle:0};
+let VW=W,VH=H,GC=1,GS=0,autoId=null,hist=[],dragging=null,ro=false,typing=false,sliding=false,lastNudge=0,curZ=.6,clearTimer=null,statusTimer=null;
 const board=$('#board'),sizer=$('#sizer'),world=$('#world'),itemsEl=$('#items'),cones=$('#cones'),inspector=$('#inspector');
 
 const find=id=>state.items.find(i=>i.id===id);
+/* ---------- point de vue : rotation du plateau autour de son centre ---------- */
+function setGeo(){const a=state.angle*Math.PI/180;GC=Math.cos(a);GS=Math.sin(a);VW=Math.round(W*Math.abs(GC)+H*Math.abs(GS));VH=Math.round(W*Math.abs(GS)+H*Math.abs(GC));}
+function toScreen(x,y){const dx=x-W/2,dy=y-H/2;return{x:VW/2+dx*GC-dy*GS,y:VH/2+dx*GS+dy*GC};}
+function toGround(sx,sy){const dx=sx-VW/2,dy=sy-VH/2;return{x:W/2+dx*GC+dy*GS,y:H/2-dx*GS+dy*GC};}
+const rv=v=>[v[0]*GC-v[1]*GS,v[0]*GS+v[1]*GC];
+const quant=v=>Math.abs(v[0])>Math.abs(v[1])?(v[0]>0?'right':'left'):(v[1]>0?'front':'back');
+const effDir=d=>quant(rv(DV[d]));
+const groundDirFor=sd=>{const v=DV[sd];return quant([v[0]*GC+v[1]*GS,-v[0]*GS+v[1]*GC]);};
+const srot=it=>(((Math.round(+it.rot||0)+state.angle)%360)+360)%360;
+const isTop=()=>state.view==='top';
+function itemBox(it){
+  const s=toScreen(it.x,it.y);
+  if(it.k==='t')return{sx:s.x,sy:s.y,cy:s.y};
+  const top=isTop(),w=(top&&it.k==='f'?90:100)*it.sc,h=top?w:boxH(it);
+  return{sx:s.x,sy:s.y,l:s.x-w/2,t:top?s.y-h/2:s.y-h,w,h,cy:top?s.y:s.y-h/2};
+}
+const TOPHAT={chapeau:['#6a3fb5','#4b2a87'],casque:['#aeb8c3','#7e8995'],pirate:['#3a4452','#171d25'],police:['#2d4a86','#1b2f5a']};
+function topFigSVG(f){
+  const p=PAL[f.c],woman=f.g==='f',L=st(2.4);
+  const cape=f.cape?(f.c==='red'?'#f5c82e':'#dc4a41'):null;
+  let g='';
+  if(cape)g+=`<path d="M22,44 Q50,14 78,44 L88,26 Q50,-6 12,26 Z" fill="${cape}" ${L}/>`;
+  g+=`<ellipse cx="50" cy="54" rx="${woman?34:38}" ry="${woman?15:13}" fill="${p.base}" ${L}/>`;
+  g+=`<circle cx="15" cy="60" r="6.5" fill="${p.face}" ${L}/><circle cx="85" cy="60" r="6.5" fill="${p.face}" ${L}/>`;
+  if(woman)g+=`<ellipse cx="50" cy="41" rx="21" ry="17" fill="${p.dark}" ${L}/>`;
+  g+=`<circle cx="50" cy="48" r="19" fill="${p.base}" ${L}/>`;
+  g+=`<ellipse cx="50" cy="59" rx="11" ry="7" fill="${p.face}"/>`;
+  g+=`<path d="M31,48 A19,19 0 0 1 69,48 Q50,38 31,48 Z" fill="${p.dark}" ${L}/>`;
+  if(f.hat&&TOPHAT[f.hat]){const h=TOPHAT[f.hat],big=f.hat==='pirate'||f.hat==='police';
+    g+=`<ellipse cx="50" cy="47" rx="${big?25:21}" ry="${big?22:20}" fill="${h[0]}" ${L}/><circle cx="50" cy="47" r="${f.hat==='casque'?7:9}" fill="${h[1]}" ${L}/>`;}
+  const v=rv(DV[f.d]),deg=Math.atan2(v[1],v[0])*180/Math.PI-90;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" overflow="visible" aria-hidden="true"><g transform="rotate(${deg.toFixed(1)} 50 50)">${g}</g></svg>`;
+}
+function topAccSVG(a){
+  if(a.t==='fleche')return accSVG(Object.assign({},a,{rot:srot(a)}));
+  const inner=ICON[a.t]();
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" overflow="visible" aria-hidden="true"><circle cx="50" cy="50" r="47" style="fill:var(--panel);stroke:var(--line);stroke-width:2.5"/><g transform="translate(50 52) scale(.7) translate(-50 -52)">${a.flip?`<g transform="translate(100,0) scale(-1,1)">${inner}</g>`:inner}</g></svg>`;
+}
 const defaultName=it=>it.k==='f'?`${it.g==='m'?'Homme':'Femme'} ${PAL[it.c].n[it.g==='m'?0:1]}`:it.k==='t'?'Texte':ACCBY[it.t].n;
 const nameOf=it=>it.k==='t'?(it.text||'Texte').replace(/\s+/g,' ').slice(0,30):(it.label||defaultName(it));
 const boxH=it=>(it.k==='t'?34:it.k==='f'?160:100)*it.sc;
@@ -462,10 +521,10 @@ function sampleItems(){
     a('s8','ressource','Ressource',760,740)
   ];
 }
-function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({items:state.items,gaze:state.gaze,sample:state.sample}));}catch(e){}}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({items:state.items,gaze:state.gaze,sample:state.sample,view:state.view,angle:state.angle}));}catch(e){}}
 function loadLocal(){
   try{const raw=localStorage.getItem(KEY);if(!raw)return false;const d=JSON.parse(raw);if(!d||!Array.isArray(d.items))return false;
-    state.items=d.items.map(normalize).filter(Boolean);state.gaze=d.gaze!==false;state.sample=!!d.sample;return true;}catch(e){return false;}
+    state.items=d.items.map(normalize).filter(Boolean);state.gaze=d.gaze!==false;state.sample=!!d.sample;state.view=d.view==='top'?'top':'face';state.angle=((Math.round(+d.angle||0)%360)+360)%360;return true;}catch(e){return false;}
 }
 function pushHist(){hist.push(JSON.stringify(state.items));if(hist.length>60)hist.shift();}
 function status(msg){const s=$('#status');s.textContent=msg;clearTimeout(statusTimer);statusTimer=setTimeout(()=>{s.textContent='';},4000);}
@@ -477,36 +536,40 @@ function afterChange(){render();saveLocal();queueSync();}
 function afterLight(){renderItems();drawCones();updateUndo();renderNote();saveLocal();queueSync();}
 
 /* ---------- rendu ---------- */
-function handlePos(it){const a=(+it.rot||0)*Math.PI/180;return{l:(50+46*Math.cos(a)).toFixed(2),t:(50+46*Math.sin(a)).toFixed(2)};}
+function handlePos(it){const a=srot(it)*Math.PI/180;return{l:(50+46*Math.cos(a)).toFixed(2),t:(50+46*Math.sin(a)).toFixed(2)};}
 function rotHandle(it){const p=handlePos(it);return `<span class="rot-handle" style="left:${p.l}%;top:${p.t}%" title="Faites glisser pour tourner la flèche" aria-hidden="true"></span>`;}
 function arrowDOM(it){
   const e=itemsEl.querySelector('[data-id="'+it.id+'"]');if(!e)return;
-  const g=e.querySelector('.arrow-rot');if(g)g.setAttribute('transform','rotate('+it.rot+' 50 50)');
+  const g=e.querySelector('.arrow-rot');if(g)g.setAttribute('transform','rotate('+srot(it)+' 50 50)');
   const h=e.querySelector('.rot-handle');if(h){const p=handlePos(it);h.style.left=p.l+'%';h.style.top=p.t+'%';}
 }
 function itemHTML(it){
+  const b=itemBox(it),top=isTop();
   if(it.k==='t'){
     const p=PAL[it.tone],dark=(it.tone==='yellow'||it.tone==='white');
     const sty=it.plain?'background:transparent;color:var(--ink);border-color:transparent':`background:${p.base};color:${dark?'#18212b':'#ffffff'};border-color:${p.line}`;
-    return `<div class="item txt${it.id===state.sel?' sel':''}" data-id="${esc(it.id)}" tabindex="0" role="button" aria-label="${esc('Texte : '+nameOf(it))}" style="left:${it.x.toFixed(1)}px;top:${it.y.toFixed(1)}px;z-index:${Math.round(it.y)};font-size:${(16*it.sc).toFixed(1)}px"><span class="txt-body" style="${sty}">${esc(it.text||'Texte')}</span></div>`;
+    return `<div class="item txt${it.id===state.sel?' sel':''}" data-id="${esc(it.id)}" tabindex="0" role="button" aria-label="${esc('Texte : '+nameOf(it))}" style="left:${b.sx.toFixed(1)}px;top:${b.sy.toFixed(1)}px;z-index:${Math.round(b.sy)};font-size:${(16*it.sc).toFixed(1)}px"><span class="txt-body" style="${sty}">${esc(it.text||'Texte')}</span></div>`;
   }
-  const w=100*it.sc,h=boxH(it);
-  const inner=it.k==='f'?figureSVG(it):accSVG(it);
+  let inner;
+  if(it.k==='f')inner=top?topFigSVG(it):figureSVG(it,effDir(it.d));
+  else if(top)inner=topAccSVG(it);
+  else inner=accSVG(it.t==='fleche'?Object.assign({},it,{rot:srot(it)}):it);
   const handle=(it.k==='a'&&it.t==='fleche')?rotHandle(it):'';
-  const lbl=it.k==='f'?`${nameOf(it)}, ${DIR_NAME[it.d]}`:nameOf(it);
-  return `<div class="item${it.id===state.sel?' sel':''}" data-id="${esc(it.id)}" tabindex="0" role="button" aria-label="${esc(lbl)}" style="left:${(it.x-w/2).toFixed(1)}px;top:${(it.y-h).toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;z-index:${Math.round(it.y)}">${inner}${handle}${it.label?`<span class="tag">${esc(it.label)}</span>`:''}</div>`;
+  const lbl=it.k==='f'?`${nameOf(it)}, ${DIR_NAME[effDir(it.d)]}`:nameOf(it);
+  return `<div class="item${it.id===state.sel?' sel':''}" data-id="${esc(it.id)}" tabindex="0" role="button" aria-label="${esc(lbl)}" style="left:${b.l.toFixed(1)}px;top:${b.t.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px;z-index:${Math.round(b.sy)}">${inner}${handle}${it.label?`<span class="tag">${esc(it.label)}</span>`:''}</div>`;
 }
 function renderItems(){
   const ae=document.activeElement;
   const fid=ae&&ae.classList&&ae.classList.contains('item')?ae.dataset.id:null;
+  itemsEl.classList.toggle('top',isTop());
   itemsEl.innerHTML=state.items.map(itemHTML).join('');
   if(fid){const e=itemsEl.querySelector('[data-id="'+fid+'"]');if(e)e.focus({preventScroll:true});}
 }
 function moveDOM(it){
   const e=itemsEl.querySelector('[data-id="'+it.id+'"]');if(!e)return;
-  if(it.k==='t'){e.style.left=it.x.toFixed(1)+'px';e.style.top=it.y.toFixed(1)+'px';e.style.zIndex=Math.round(it.y);return;}
-  const w=100*it.sc,h=boxH(it);
-  e.style.left=(it.x-w/2).toFixed(1)+'px';e.style.top=(it.y-h).toFixed(1)+'px';e.style.zIndex=Math.round(it.y);
+  const b=itemBox(it);
+  if(it.k==='t'){e.style.left=b.sx.toFixed(1)+'px';e.style.top=b.sy.toFixed(1)+'px';e.style.zIndex=Math.round(b.sy);return;}
+  e.style.left=b.l.toFixed(1)+'px';e.style.top=b.t.toFixed(1)+'px';e.style.zIndex=Math.round(b.sy);
 }
 function coneLen(it){return 150+120*it.sc;}
 function drawCones(){
@@ -514,7 +577,7 @@ function drawCones(){
   let s='';
   for(const it of state.items){
     if(it.k!=='f')continue;
-    const v=DV[it.d],hx=it.x,hy=it.y-128*it.sc,r=18*it.sc,len=coneLen(it);
+    const sp0=toScreen(it.x,it.y),top=isTop(),v=rv(DV[it.d]),hx=sp0.x,hy=top?sp0.y:sp0.y-128*it.sc,r=(top?24:18)*it.sc,len=coneLen(it);
     const ang=Math.atan2(v[1],v[0]),sp=Math.PI/9;
     const sx=hx+v[0]*r,sy=hy+v[1]*r;
     const P=a=>[sx+Math.cos(a)*len,sy+Math.sin(a)*len];
@@ -542,7 +605,7 @@ function gazeTarget(f){
 }
 function renderNote(){$('#note').hidden=!state.sample||state.items.length===0;}
 function updateUndo(){$('#undo').disabled=ro||hist.length===0;}
-function render(){renderItems();drawCones();renderInspector();updateUndo();renderNote();$('#gaze').checked=state.gaze;}
+function render(){renderViewbar();renderItems();drawCones();renderInspector();updateUndo();renderNote();$('#gaze').checked=state.gaze;}
 
 function renderInspector(){
   const it=find(state.sel);
@@ -564,7 +627,7 @@ function renderInspector(){
   } else if(it.k==='f'){
     const tg=gazeTarget(it);
     h+=`<span class="lbl">Orientation <span class="sub">(côté écran)</span></span><div class="dirs">`;
-    for(const d of DIRS)h+=`<button type="button" class="dir-btn" data-act="dir" data-v="${d}" aria-pressed="${it.d===d}" aria-label="${DIR_NAME[d]}">${figureSVG(it,d,true)}<span>${DIR_NAME[d]}</span></button>`;
+    for(const d of DIRS)h+=`<button type="button" class="dir-btn" data-act="dir" data-v="${d}" aria-pressed="${effDir(it.d)===d}" aria-label="${DIR_NAME[d]}">${figureSVG(it,d,true)}<span>${DIR_NAME[d]}</span></button>`;
     h+=`</div><div class="row"><button type="button" class="btn" data-act="rot" data-v="-1">↺ Tourner</button><button type="button" class="btn" data-act="rot" data-v="1">Tourner ↻</button></div>`;
     h+=`<p class="gaze">${tg?`Regarde : <b>${esc(nameOf(tg))}</b>`:'Ne regarde aucun élément en particulier.'}</p>`;
     h+=`<span class="lbl">Couleur</span><div class="sws">`;
@@ -599,25 +662,44 @@ function select(id){
   drawCones();renderInspector();
 }
 function computeZ(){
-  if(state.zoom==null){const fw=(board.clientWidth-2)/W,fh=(board.clientHeight-2)/H;return clamp(Math.min(fw,fh),.5,1.25);}
+  if(state.zoom==null){const fw=(board.clientWidth-2)/VW,fh=(board.clientHeight-2)/VH;return clamp(Math.min(fw,fh),.2,1.25);}
   return state.zoom;
 }
 function applyZoom(){
+  setGeo();
   curZ=computeZ();
-  sizer.style.width=(W*curZ)+'px';sizer.style.height=(H*curZ)+'px';
+  sizer.style.width=(VW*curZ)+'px';sizer.style.height=(VH*curZ)+'px';
+  world.style.width=VW+'px';world.style.height=VH+'px';
   world.style.transform='scale('+curZ+')';
   world.style.setProperty('--inv',Math.min(1.8,1/curZ).toFixed(3));
+  const pl=$('#plane');pl.style.width=W+'px';pl.style.height=H+'px';pl.style.left=((VW-W)/2)+'px';pl.style.top=((VH-H)/2)+'px';pl.style.transform='rotate('+state.angle+'deg)';
+  for(const e of [cones,itemsEl]){e.style.width=VW+'px';e.style.height=VH+'px';}
+  cones.setAttribute('viewBox','0 0 '+VW+' '+VH);
   $('#zoomLbl').textContent=Math.round(curZ*100)+'%';
+}
+function renderViewbar(){
+  $('#vFace').setAttribute('aria-pressed',String(!isTop()));$('#vTop').setAttribute('aria-pressed',String(isTop()));
+  const a=$('#angle');if(document.activeElement!==a||autoId)a.value=state.angle;
+  $('#angleOut').textContent=state.angle+'°';
+  const b=$('#aAuto');b.setAttribute('aria-pressed',String(!!autoId));b.textContent=autoId?'⏸ Pause':'▶ Visite';
+}
+function viewChanged(light){applyZoom();renderItems();drawCones();renderViewbar();if(!light){renderInspector();saveLocal();}}
+function setAuto(on){
+  if(on===!!autoId)return;
+  if(on){let last=performance.now();const step=t=>{state.angle=(state.angle+(t-last)*0.02)%360;last=t;state.angle=Math.round(state.angle*10)/10;viewChanged(true);autoId=requestAnimationFrame(step);};autoId=requestAnimationFrame(step);}
+  else{cancelAnimationFrame(autoId);autoId=null;state.angle=Math.round(state.angle)%360;viewChanged();}
+  renderViewbar();
 }
 function toWorld(e){const r=world.getBoundingClientRect();return{x:(e.clientX-r.left)/curZ,y:(e.clientY-r.top)/curZ};}
 function freeSpot(){
   const cx=(board.scrollLeft+board.clientWidth/2)/curZ,cy=(board.scrollTop+board.clientHeight/2)/curZ;
   for(let n=0;n<80;n++){
     const ring=Math.floor(n/8),a=(n%8)*Math.PI/4+ring*.4,r=ring*90;
-    const px=clamp(cx+Math.cos(a)*r,60,W-60),py=clamp(cy+80+Math.sin(a)*r*.7,170,H-20);
+    const g=toGround(cx+Math.cos(a)*r,cy+(isTop()?0:80)+Math.sin(a)*r*.7);
+    const px=clamp(g.x,60,W-60),py=clamp(g.y,170,H-20);
     if(state.items.every(o=>Math.hypot(o.x-px,o.y-py)>70))return{x:px,y:py};
   }
-  return{x:clamp(cx,60,W-60),y:clamp(cy+80,170,H-20)};
+  const g=toGround(cx,cy);return{x:clamp(g.x,60,W-60),y:clamp(g.y,170,H-20)};
 }
 
 /* ---------- actions ---------- */
@@ -661,7 +743,7 @@ function resetClearBtn(){const b=$('#clear');b.classList.remove('danger');b.text
 
 function describeAll(){
   const figs=state.items.filter(i=>i.k==='f'),acc=state.items.filter(i=>i.k==='a'),txt=state.items.filter(i=>i.k==='t');
-  let out=`Plateau systémique : ${figs.length} figurine${figs.length>1?'s':''}, ${acc.length} accessoire${acc.length>1?'s':''}\n(gauche et droite se lisent du côté de l’écran)\n`;
+  let out=(state.angle?`(Description selon la vue d’origine, sans rotation du plateau.)\n`:'')+`Plateau systémique : ${figs.length} figurine${figs.length>1?'s':''}, ${acc.length} accessoire${acc.length>1?'s':''}\n(gauche et droite se lisent du côté de l’écran)\n`;
   if(figs.length){out+='\nFigurines\n';
     figs.forEach(f=>{const t=gazeTarget(f);
       out+=`- ${nameOf(f)} (${defaultName(f).toLowerCase()})${f.cape?', avec cape':''}${f.hat?`, coiffé : ${HATS[f.hat].toLowerCase()}`:''}${(f.held||f.held2)?`, tient : ${[f.held,f.held2].filter(Boolean).map(t=>ACCBY[t].n.toLowerCase()).join(' et ')}`:''} : regarde ${DIR_TEXT[f.d]}${t?`, en direction de « ${nameOf(t)} »`:''}\n`;});}
@@ -677,13 +759,14 @@ itemsEl.addEventListener('pointerdown',e=>{
   const it=find(el.dataset.id);if(!it)return;
   select(it.id);
   if(ro)return;
+  setAuto(false);
   const rh=e.target.closest('.rot-handle');
   if(rh&&it.k==='a'&&it.t==='fleche'){
     dragging={id:it.id,rot:true,moved:false,start:JSON.stringify(state.items)};
     try{rh.setPointerCapture(e.pointerId);}catch(err){}
     return;
   }
-  const p=toWorld(e);
+  const w0=toWorld(e),p=toGround(w0.x,w0.y);
   dragging={id:it.id,dx:it.x-p.x,dy:it.y-p.y,moved:false,start:JSON.stringify(state.items),sx:e.clientX,sy:e.clientY};
   try{el.setPointerCapture(e.pointerId);}catch(err){}
 });
@@ -691,15 +774,15 @@ itemsEl.addEventListener('pointermove',e=>{
   if(!dragging)return;
   const it=find(dragging.id);if(!it)return;
   if(dragging.rot){
-    const pw=toWorld(e),cx=it.x,cy=it.y-boxH(it)/2;
+    const pw=toWorld(e),bx=itemBox(it),cx=bx.sx,cy=bx.cy;
     let a=Math.atan2(pw.y-cy,pw.x-cx)*180/Math.PI;
     if(e.shiftKey)a=Math.round(a/15)*15;
-    it.rot=((Math.round(a)%360)+360)%360;
+    it.rot=((Math.round(a-state.angle)%360)+360)%360;
     dragging.moved=true;arrowDOM(it);queueSync(400);return;
   }
   if(!dragging.moved&&Math.hypot(e.clientX-dragging.sx,e.clientY-dragging.sy)<4)return;
   dragging.moved=true;
-  const p=toWorld(e);
+  const w1=toWorld(e),p=toGround(w1.x,w1.y);
   it.x=clamp(p.x+dragging.dx,30,W-30);it.y=clamp(p.y+dragging.dy,60,H-4);
   moveDOM(it);drawCones();queueSync(400);
 });
@@ -718,7 +801,7 @@ inspector.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const it=find(state.sel);if(!it)return;
   const act=b.dataset.act,v=b.dataset.v;
-  if(act==='dir')mutate(()=>{it.d=v;});
+  if(act==='dir')mutate(()=>{it.d=groundDirFor(v);});
   else if(act==='rot')rotate(+v);
   else if(act==='color')mutate(()=>{it.c=v;});
   else if(act==='gender')mutate(()=>{it.g=v;});
@@ -775,9 +858,17 @@ function buildPalette(){
 }
 
 $('#undo').addEventListener('click',undo);
+$('#vFace').addEventListener('click',()=>{state.view='face';viewChanged();});
+$('#vTop').addEventListener('click',()=>{state.view='top';viewChanged();});
+$('#angle').addEventListener('input',e=>{setAuto(false);state.angle=clamp(Math.round(+e.target.value),0,359);viewChanged(true);});
+$('#angle').addEventListener('change',()=>{viewChanged();});
+$('#aL').addEventListener('click',()=>{setAuto(false);state.angle=(state.angle+270)%360;viewChanged();});
+$('#aR').addEventListener('click',()=>{setAuto(false);state.angle=(state.angle+90)%360;viewChanged();});
+$('#aAuto').addEventListener('click',()=>setAuto(!autoId));
+$('#aReset').addEventListener('click',()=>{setAuto(false);state.angle=0;viewChanged();});
 $('#gaze').addEventListener('change',e=>{state.gaze=e.target.checked;drawCones();saveLocal();});
-$('#zIn').addEventListener('click',()=>{state.zoom=clamp(Math.round((curZ+.1)*10)/10,.4,1.6);applyZoom();});
-$('#zOut').addEventListener('click',()=>{state.zoom=clamp(Math.round((curZ-.1)*10)/10,.4,1.6);applyZoom();});
+$('#zIn').addEventListener('click',()=>{state.zoom=clamp(Math.round((curZ+.1)*10)/10,.2,1.6);applyZoom();});
+$('#zOut').addEventListener('click',()=>{state.zoom=clamp(Math.round((curZ-.1)*10)/10,.2,1.6);applyZoom();});
 $('#zFit').addEventListener('click',()=>{state.zoom=null;applyZoom();});
 $('#clear').addEventListener('click',clearAll);
 $('#clear2').addEventListener('click',()=>{
@@ -809,7 +900,7 @@ document.addEventListener('keydown',e=>{
   if(mv){
     e.preventDefault();if(ro)return;
     const now=Date.now();if(now-lastNudge>700)pushHist();lastNudge=now;
-    it.x=clamp(it.x+mv[0],30,W-30);it.y=clamp(it.y+mv[1],60,H-4);state.sample=false;
+    const gx=mv[0]*GC+mv[1]*GS,gy=-mv[0]*GS+mv[1]*GC;it.x=clamp(it.x+gx,30,W-30);it.y=clamp(it.y+gy,60,H-4);state.sample=false;
     moveDOM(it);drawCones();saveLocal();queueSync();updateUndo();renderNote();
   }
 });
